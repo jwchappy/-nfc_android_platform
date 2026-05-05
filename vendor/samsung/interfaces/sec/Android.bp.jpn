@@ -1,0 +1,119 @@
+//
+// Copyright (C) 2018 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+cc_prebuilt_library_static {
+    name: "libtamperflag",
+    proprietary: true,
+
+    arch: {
+        arm: {
+            srcs: ["halimpl/fn/lib/arm/libtamperflag.a"],
+        },
+        arm64: {
+            srcs: ["halimpl/fn/lib/arm64/libtamperflag.a"],
+        },
+    },
+
+    compile_multilib: "both",
+}
+
+cc_library_shared {
+    name: "nfc_nci_fn",
+    defaults: ["hidl_defaults"],
+    proprietary: true,
+    srcs: [
+        "halimpl/fn/osi/*.cc",
+        "halimpl/fn/src/*.cc",
+    ],
+    whole_static_libs: ["libtamperflag"],
+    shared_libs: [
+        "android.hardware.nfc@1.0",
+        "android.hardware.nfc@1.1",
+        "android.hardware.nfc@1.2",
+        "libbase",
+        "libcutils",
+        "libhardware",
+        "libhardware_legacy",
+        "libhidlbase",
+        "liblog",
+        "libutils",
+        "libsecnativefeature",
+        "libcrypto",
+    ],
+    local_include_dirs: [
+        "halimpl/fn/include",
+        "halimpl/fn/osi",
+    ],
+    export_include_dirs: [
+        "halimpl/fn/include",
+        "halimpl/fn/osi",
+        "extns/2.0",
+    ],
+
+
+    cflags: [
+        "-DBUILDCFG=1",
+        "-DANDROID",
+        "-DNFC_HAL_TARGET=TRUE",
+        "-DNFC_RW_ONLY=TRUE",
+        "-DNFC_SEC_FN=TRUE",
+        "-DNFC_SEC_NOT_OPEN_INCLUDED=TRUE",
+        "-DNORMAL_FW_DOWNLOAD=TRUE",
+        "-DNFC_SEC_PATCH",
+        "-DNFC_SEC_PROP",
+        "-Wno-error=implicit-fallthrough",
+        "-DINFC_1_1",
+        "-DNFC_PERSIST_LOG_ENABLE=TRUE",
+        "-Wno-error=pointer-sign",
+        "-Wno-error=format",
+        "-Wno-error=unused-function",
+        "-Wno-error=unused-parameter",
+        "-Wno-error=switch",
+        "-Wno-error=unused-variable",
+        "-Wno-error=visibility",
+        "-Wno-error=incompatible-pointer-types",
+        "-Wno-error=writable-strings",
+        "-Wno-error=sign-compare",
+    ],
+
+}
+cc_binary {
+    name: "sec.android.hardware.nfc@1.2-service",
+    defaults: ["hidl_defaults"],
+    proprietary: true,
+    init_rc: ["1.2/sec.android.hardware.nfc@1.2-service.rc"],
+    relative_install_path: "hw",
+    srcs: [
+        "1.2/SecNfcService.cpp",
+        "1.2/Nfc.cpp",
+        "extns/2.0/SehNfc.cpp",
+    ],
+    cflags: [
+        "-DNFC_PERSIST_LOG_ENABLE",
+    ],
+    shared_libs: [
+        "nfc_nci_fn",
+        "android.hardware.nfc@1.0",
+        "android.hardware.nfc@1.1",
+        "android.hardware.nfc@1.2",
+        "vendor.samsung.hardware.nfc@2.0",
+        "libbase",
+        "libcutils",
+        "libhardware",
+        "liblog",
+        "libutils",
+        "libhidlbase",
+        "libcrypto",
+    ],
+}

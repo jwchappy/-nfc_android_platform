@@ -1,0 +1,20 @@
+<compatibility-matrix version="2.0" type="framework">
+<!-- NFC START-->
+    <hal format="aidl"  optional="true">
+        <name>android.hardware.nfc</name>
+        <version>1</version>
+        <interface>
+            <name>INfc</name>
+            <instance>default</instance>
+        </interface>
+    </hal>
+    <hal format="aidl"  optional="true">
+        <name>vendor.samsung.hardware.nfc_aidl</name>
+        <version>1</version>
+        <interface>
+            <name>ISehNfc</name>
+            <instance>default</instance>
+        </interface>
+    </hal>
+<!-- NFC END-->
+</compatibility-matrix>

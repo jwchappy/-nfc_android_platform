@@ -1,0 +1,32 @@
+aidl_interface {
+    name: "vendor.samsung.hardware.nfc_aidl",
+    vendor_available: true,
+    srcs: ["vendor/samsung/hardware/nfc_aidl/ISehNfc.aidl"],
+    stability: "vintf",
+    frozen: true,
+//    vndk_use_version: "1",
+    min_sdk_version: "35", // Make it 36 once available.
+    backend: {
+        cpp: {
+            enabled: false,
+        },
+        java: {
+            sdk_version: "module_current",
+            enabled: false,
+        },
+        ndk: {
+            enabled: true,
+            apex_available: [
+                "//apex_available:platform",
+                "com.android.nfcservices",
+            ],
+        },
+    },
+    versions_with_info: [
+        {
+            version: "1",
+            imports: [],
+        },
+    ],
+}
+

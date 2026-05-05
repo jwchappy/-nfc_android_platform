@@ -1,0 +1,141 @@
+//
+// Copyright (C) 2018 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+cc_library_shared {
+    name: "nfc_nci_sec",
+    defaults: ["hidl_defaults"],
+    proprietary: true,
+    min_sdk_version: "35",
+
+    cflags: [
+        "-DBUILDCFG=1",
+        "-DANDROID",
+        "-DNFC_HAL_TARGET=TRUE",
+        "-DNFC_RW_ONLY=TRUE",
+        "-DNFC_SEC_NOT_OPEN_INCLUDED=TRUE",
+        "-DNFC_PERSIST_LOG_ENABLE=TRUE",
+        "-DCONFIG_COLDRESET",
+        "-DCONFIG_SECURE_BL",
+    ] + select(soong_config_variable("SAMSUNG", "SEC_FACTORY_BUILD"), {
+        true: [
+            "-DCONFIG_SEC_FACTORY",
+        ],
+        default: [],
+    }),
+
+    srcs: [
+        "halimpl/sec/osi/*.cc",
+        "halimpl/sec/src/*.cc",
+        "halimpl/sec/src/*.cpp",
+    ],
+
+    local_include_dirs: [
+        "halimpl/sec/include",
+        "halimpl/sec/osi",
+    ],
+    export_include_dirs: [
+        "halimpl/sec/include",
+        "halimpl/sec/osi",
+    ],
+    shared_libs: [
+        "android.hardware.nfc@1.0",
+        "android.hardware.nfc@1.1",
+        "android.hardware.nfc@1.2",
+        "libbase",
+        "libcutils",
+        "libhardware",
+        "libhardware_legacy",
+        "libhidlbase",
+        "liblog",
+        "libutils",
+        "libcrypto",
+        "libsecnativefeature",
+
+        // Add for AIDL
+        "libbinder_ndk",
+        "android.hardware.nfc-V1-ndk",
+//        "android.hardware.nfc-V2-ndk",
+        "vendor.samsung.hardware.nfc_aidl-V1-ndk",
+    ],
+}
+
+/* Build HIDL Binary */
+cc_binary {
+    name: "sec.android.hardware.nfc@1.2-service",
+    defaults: ["hidl_defaults"],
+    proprietary: true,
+    init_rc: ["1.2/sec.android.hardware.nfc@1.2-service.rc"],
+    vintf_fragments: ["1.2/sec.android.hardware.nfc@1.2-service.xml"],
+    relative_install_path: "hw",
+    cflags: [
+        "-DNFC_PERSIST_LOG_ENABLE",
+    ],
+    local_include_dirs: [
+        "extns/2.0",
+    ],
+    shared_libs: [
+        "nfc_nci_sec",
+        "android.hardware.nfc@1.0",
+        "android.hardware.nfc@1.1",
+        "android.hardware.nfc@1.2",
+        "vendor.samsung.hardware.nfc@2.0",
+        "libbase",
+        "libcutils",
+        "libhardware",
+        "liblog",
+        "libutils",
+        "libhidlbase",
+        "libcrypto",
+    ],
+    srcs: [
+        "1.2/*.cpp",
+        "extns/2.0/*.cpp",
+    ],
+}
+
+/* Build AIDL Binary */
+cc_binary {
+    name: "sec.android.hardware.nfc-service",
+    relative_install_path: "hw",
+    init_rc: ["aidl/sec-nfc-service.rc"],
+    vintf_fragments: ["aidl/sec-nfc-service.xml"],
+    vendor: true,
+    min_sdk_version: "35",
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-DNFC_PERSIST_LOG_ENABLE",
+    ],
+    local_include_dirs: [
+        "extns/aidl",
+    ],
+    shared_libs: [
+        "nfc_nci_sec",
+        "android.hardware.nfc-V1-ndk",
+//        "android.hardware.nfc-V2-ndk",
+        "vendor.samsung.hardware.nfc_aidl-V1-ndk",
+        "libbase",
+        "libhardware",
+        "liblog",
+        "libutils",
+        "libcrypto",
+        "libbinder_ndk",
+    ],
+    srcs: [
+        "aidl/*.cpp",
+        "aidl/*.cc",
+        "extns/aidl/*.cpp",
+    ],
+}
