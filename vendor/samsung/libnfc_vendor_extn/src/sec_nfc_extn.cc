@@ -16,6 +16,7 @@
 #include <string.h>
 #include <algorithm>
 #include <utility>
+#include <cstdlib>
 
 #include <log/log.h>
 #include <cctype>
@@ -158,6 +159,11 @@ static bool rsp_check_t4tnfcee_prop(uint8_t *rsp, uint16_t len, tNFC_STATUS &ret
 static tNFC_STATUS handle_nci_msg(uint8_t *data, uint16_t len);
 static tNFC_STATUS handle_nci_rsp_ntf(uint8_t *data, uint16_t len);
 static void handle_hal_event(uint16_t hal_evt, uint16_t hal_status);
+static bool filter_hal_event(uint8_t *hal_evt, uint8_t *hal_status);
+static bool read_u8_property(const char *key, uint8_t *value);
+static tNFC_STATUS extn_send_hal_event_to_stack(uint8_t hal_evt,
+                                                uint8_t hal_status);
+static uint8_t normalize_aidl_hal_event(uint8_t hal_evt);
 
 static void dumpConfigMap(const std::map<std::string, ConfigValue>& configMap);
 
@@ -383,8 +389,15 @@ tNFC_STATUS vendor_nfc_handle_event(NfcExtEvent_t event,
         }
 
         case HANDLE_HAL_EVENT: {
-            handle_hal_event(eventData.hal_event,
-                             eventData.hal_event_status);
+            uint8_t hal_evt = normalize_aidl_hal_event(eventData.hal_event);
+            uint8_t hal_status = eventData.hal_event_status;
+
+            handle_hal_event(hal_evt, hal_status);
+
+            if (gVendorCb && gVendorCb->aidlHal) {
+                filter_hal_event(&hal_evt, &hal_status);
+                ret = extn_send_hal_event_to_stack(hal_evt, hal_status);
+            }
             break;
         }
 
@@ -1473,6 +1486,112 @@ static void handle_hal_event(uint16_t hal_evt, uint16_t hal_status)
             usleep(ESE_POWER_STABLE_US_TIME);
         }
     }
+}
+
+static bool filter_hal_event(uint8_t *hal_evt, uint8_t *hal_status)
+{
+    if (hal_evt == nullptr || hal_status == nullptr) {
+        ALOGE("[SEC-NFC] filter_hal_event: null event/status");
+        return false;
+    }
+
+    uint8_t from_evt = 0;
+    if (!read_u8_property("persist.nfc.slsi.hal_event.from", &from_evt) ||
+        *hal_evt != from_evt) {
+        return false;
+    }
+
+    uint8_t from_status = 0;
+    if (read_u8_property("persist.nfc.slsi.hal_event.from_status",
+                         &from_status) &&
+        *hal_status != from_status) {
+        return false;
+    }
+
+    const uint8_t original_evt = *hal_evt;
+    const uint8_t original_status = *hal_status;
+    bool changed = false;
+
+    uint8_t to_evt = 0;
+    if (read_u8_property("persist.nfc.slsi.hal_event.to", &to_evt) &&
+        to_evt != *hal_evt) {
+        *hal_evt = to_evt;
+        changed = true;
+    }
+
+    uint8_t to_status = 0;
+    if (read_u8_property("persist.nfc.slsi.hal_event.to_status", &to_status) &&
+        to_status != *hal_status) {
+        *hal_status = to_status;
+        changed = true;
+    }
+
+    if (changed) {
+        ALOGD("[SEC-NFC] HAL event filtered (0x%02x,0x%02x) -> (0x%02x,0x%02x)",
+              original_evt, original_status, *hal_evt, *hal_status);
+    }
+
+    return changed;
+}
+
+static tNFC_STATUS extn_send_hal_event_to_stack(uint8_t hal_evt,
+                                                uint8_t hal_status)
+{
+    if (!gVendorCb || !gVendorCb->pHalCback) {
+        ALOGE("[SEC-NFC] extn_send_hal_event_to_stack: callback unavailable");
+        return NFC_STATUS_REJECTED;
+    }
+
+    ALOGD("[SEC-NFC] extn_send_hal_event_to_stack: event=0x%02x status=0x%02x",
+          hal_evt, hal_status);
+    gVendorCb->pHalCback(hal_evt, static_cast<tHAL_NFC_STATUS>(hal_status));
+    return NFCSTATUS_EXTN_FEATURE_SUCCESS;
+}
+
+static uint8_t normalize_aidl_hal_event(uint8_t hal_evt)
+{
+    switch (hal_evt) {
+        case 0:
+            return HAL_NFC_OPEN_CPLT_EVT;
+        case 1:
+            return HAL_NFC_CLOSE_CPLT_EVT;
+        case 2:
+            return HAL_NFC_POST_INIT_CPLT_EVT;
+        case 3:
+            return HAL_NFC_PRE_DISCOVER_CPLT_EVT;
+        case 4:
+            return HAL_HCI_NETWORK_RESET;
+        case 5:
+            return HAL_NFC_REQUEST_CONTROL_EVT;
+        case 6:
+            return HAL_NFC_RELEASE_CONTROL_EVT;
+        case 7:
+            return HAL_NFC_ERROR_EVT;
+        default:
+            return HAL_NFC_ERROR_EVT;
+    }
+}
+
+static bool read_u8_property(const char *key, uint8_t *value)
+{
+    if (key == nullptr || value == nullptr) {
+        return false;
+    }
+
+    char prop[PROPERTY_VALUE_MAX] = {};
+    if (property_get(key, prop, "") <= 0) {
+        return false;
+    }
+
+    char *end = nullptr;
+    long parsed = std::strtol(prop, &end, 0);
+    if (end == prop || *end != '\0' || parsed < 0 || parsed > 0xFF) {
+        ALOGE("[SEC-NFC] invalid %s value: %s", key, prop);
+        return false;
+    }
+
+    *value = static_cast<uint8_t>(parsed);
+    return true;
 }
 
 /*******************************************************************************
